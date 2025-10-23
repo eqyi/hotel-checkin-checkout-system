@@ -1,0 +1,328 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Ocean Breeze Resort — Reception (v5.0)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:0;padding:18px;background:#f7f7f7;color:#111}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+h1{margin:0;font-size:20px}
+.summary-bar{display:flex;gap:14px;align-items:center;padding:10px 12px;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);width:100%;max-width:1200px}
+.summary-item{font-size:14px}
+.summary-value{font-weight:700;margin-left:6px}
+.controls{display:flex;align-items:center;gap:10px;margin:12px 0 8px 0;max-width:1200px}
+input,select,button{padding:6px 9px;border-radius:6px;border:1px solid #ccc;font-size:13px}
+#count{margin-left:auto;color:#666;font-size:13px}
+table{width:100%;border-collapse:collapse;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06);border-radius:6px;overflow:hidden}
+th,td{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;font-size:13px}
+th{background:#fbfbfb}
+.right{text-align:right}
+.badge{padding:4px 7px;border-radius:999px;font-size:12px;display:inline-block}
+.available{background:#e6fff0;color:#0a6b2e;border:1px solid #c9f1d8}
+.occupied{background:#fff1f0;color:#8a1208;border:1px solid #ffd3d0}
+.dirty{background:#fff6e5;color:#7a4f00;border:1px solid #ffe9bf}
+.clean{background:#eef6ff;color:#0b4f89;border:1px solid #d6eaff}
+.muted{color:#666}
+.actions button{margin-left:6px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:60}
+.modal{background:#fff;padding:12px;border-radius:8px;max-width:920px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+.modal h3{margin:0 0 8px 0}
+.form-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+label{font-size:13px}
+.small-muted{font-size:12px;color:#666}
+.feature-badge{padding:3px 6px;border-radius:6px;background:#eef;border:1px solid #ccd;color:#223;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🌊 Ocean Breeze Resort — Reception (v5.0)</h1>
+    <div class="small-muted">Now includes Feature column and full updated room list.</div>
+  </div>
+</header>
+
+<div class="summary-bar" id="summaryBar">
+  <div class="summary-item">Available:<span class="summary-value" id="availableCount">0</span></div>
+  <div class="summary-item">Checked In:<span class="summary-value" id="checkedInCount">0</span></div>
+  <div class="summary-item">Total Rooms:<span class="summary-value" id="totalCount">0</span></div>
+  <div class="summary-item">Occupancy:<span class="summary-value" id="occupancyPercent">0%</span></div>
+  <div style="flex:1"></div>
+    <button id="reportBtn">🕓 View / Download Today's Report</button>
+  <button id="resetAllBtn" style="background:#d9534f;color:white;border:none;padding:8px 12px;border-radius:6px;font-weight:600;">
+    ⚠️ Reset All Data
+  </button>
+</div>
+
+<div class="controls">
+  <input id="search" placeholder="Search by room # or guest name" />
+  <select id="filter">
+    <option>All</option>
+    <option>Checked-In Only</option>
+    <option>Available Only</option>
+    <option>STD</option>
+    <option>Sea View</option>
+    <option>Bungalow</option>
+  </select>
+  <div id="count">Showing 0 rooms</div>
+</div>
+
+<table id="roomsTable">
+<thead>
+<tr><th>Room #</th><th>Type</th><th>Feature</th><th>Status</th><th>Guest</th><th>Checked In</th><th class="right">Actions</th></tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<div id="modalRoot" style="display:none"></div>
+
+<script>
+const initialRooms = [
+  // --- STD Rooms 201–239 (206 Twin)
+  ...Array.from({ length: 39 }, (_, i) => {
+    const n = 201 + i;
+    let feature = "";
+    if (n === 206) feature = "TWIN";
+    return { n, t: "STD", feature };
+  }),
+
+  // --- STD Rooms 505–512 (508, 509 Twin)
+  ...Array.from({ length: 8 }, (_, i) => {
+    const n = 505 + i;
+    let feature = "";
+    if ([508, 509].includes(n)) feature = "TWIN";
+    return { n, t: "STD", feature };
+  }),
+
+  // --- STD Rooms 605–612 (608, 609 Twin)
+  ...Array.from({ length: 8 }, (_, i) => {
+    const n = 605 + i;
+    let feature = "";
+    if ([608, 609].includes(n)) feature = "TWIN";
+    return { n, t: "STD", feature };
+  }),
+
+  // --- Sea View R.1–R.4
+  ...Array.from({ length: 4 }, (_, i) => ({ n: `R.${1 + i}`, t: "Sea View", feature: "" })),
+
+  // --- Sea View 301–317 (Twin: 302, 305, 308, 312, 315, 317)
+  ...Array.from({ length: 17 }, (_, i) => {
+    const n = 301 + i;
+    let feature = "";
+    if ([302, 305, 308, 312, 315, 317].includes(n)) feature = "TWIN";
+    return { n, t: "Sea View", feature };
+  }),
+
+  // --- Sea View 401–416 (Twin: 402,405,406,413,416; 410 No Balcony)
+  ...Array.from({ length: 16 }, (_, i) => {
+    const n = 401 + i;
+    let feature = "";
+    if ([402, 405, 406, 413, 416].includes(n)) feature = "TWIN";
+    if (n === 410) feature = "No Balcony";
+    return { n, t: "Sea View", feature };
+  }),
+
+  // --- Bungalow R.5–R.16 (R.7, R.8 Jacuzzi; R.10, R.11 Pool; R.15, R.16 Connecting)
+  ...Array.from({ length: 12 }, (_, i) => {
+    const n = `R.${5 + i}`;
+    let feature = "";
+    if (["R.7", "R.8"].includes(n)) feature = "Jacuzzi";
+    if (["R.10", "R.11"].includes(n)) feature = "Pool";
+    if (["R.15", "R.16"].includes(n)) feature = "Connecting";
+    return { n, t: "Bungalow", feature };
+  }),
+
+  // --- Bungalow 101–117 (101–103 Beach Front)
+  ...Array.from({ length: 17 }, (_, i) => {
+    const n = 101 + i;
+    let feature = "";
+    if ([101, 102, 103].includes(n)) feature = "Beach Front";
+    return { n, t: "Bungalow", feature };
+  }),
+
+  // --- STD 1101–1111 (1101 Twin; 1106–1111 Garden)
+  ...Array.from({ length: 11 }, (_, i) => {
+    const n = 1101 + i;
+    let feature = "";
+    if (n === 1101) feature = "TWIN";
+    if (n >= 1106 && n <= 1111) feature = "Garden";
+    return { n, t: "STD", feature };
+  }),
+
+  // --- STD 2101–2116 (2101,2103 Twin; 2107–2115 Garden)
+  ...Array.from({ length: 16 }, (_, i) => {
+    const n = 2101 + i;
+    let feature = "";
+    if ([2101, 2103].includes(n)) feature = "TWIN";
+    if (n >= 2107 && n <= 2115) feature = "Garden";
+    return { n, t: "STD", feature };
+  }),
+
+  // --- STD Mountain 3110–3115
+  ...Array.from({ length: 6 }, (_, i) => ({
+    n: 3110 + i,
+    t: "STD Mountain",
+    feature: ""
+  })),
+
+  // --- Sea View 3101–3109
+  ...Array.from({ length: 9 }, (_, i) => ({
+    n: 3101 + i,
+    t: "Sea View",
+    feature: ""
+  })),
+
+  // --- Sea View 4101–4111 (4107,4108 Suite Sea View)
+  ...Array.from({ length: 11 }, (_, i) => {
+    const n = 4101 + i;
+    let feature = "";
+    if ([4107, 4108].includes(n)) feature = "Suite Sea View";
+    return { n, t: "Sea View", feature };
+  }),
+
+  // --- Sea View 5101–5111
+  ...Array.from({ length: 11 }, (_, i) => ({
+    n: 5101 + i,
+    t: "Sea View",
+    feature: ""
+  }))
+].map(r => ({
+  ...r,
+  status: "available",
+  clean: true,
+  guest: null,
+  check_in: null,
+  check_out: null
+}));
+
+const STORAGE_ROOMS="ocean_breeze_rooms_v5";
+const STORAGE_LOGS="ocean_breeze_logs_v5";
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+
+function fmt(dt){return dt?new Date(dt).toLocaleString():"—"}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]))}
+
+const tbody=document.querySelector("#roomsTable tbody");
+const search=document.getElementById("search"),filter=document.getElementById("filter"),count=document.getElementById("count");
+
+function render(){
+ const data=load(STORAGE_ROOMS,initialRooms);
+ const total=data.length,occ=data.filter(r=>r.status=="occupied").length,avail=data.filter(r=>r.status=="available"&&r.clean).length;
+ document.getElementById("availableCount").textContent=avail;
+ document.getElementById("checkedInCount").textContent=occ;
+ document.getElementById("totalCount").textContent=total;
+ document.getElementById("occupancyPercent").textContent=Math.round((occ/total)*100)+"%";
+
+ const q=search.value.toLowerCase(),f=filter.value;
+
+ const filtered = data.filter(r => {
+  const matchSearch = (r.n + "").toLowerCase().includes(q) || (r.guest || "").toLowerCase().includes(q);
+  let matchFilter = true;
+  if (f === "Checked-In Only") matchFilter = r.status === "occupied";
+  else if (f === "Available Only") matchFilter = r.status === "available" && r.clean;
+  else if (["STD", "Sea View", "Bungalow"].includes(f)) matchFilter = r.t === f;
+  return matchFilter && matchSearch;
+ });
+
+ tbody.innerHTML="";
+ for(const r of filtered){
+  const s=r.status=="occupied"?`<span class='badge occupied'>Occupied</span>`:(r.clean?`<span class='badge available'>Available</span>`:`<span class='badge dirty'>Available (Dirty)</span>`);
+  const c=r.clean?`<span class='badge clean'>Clean</span>`:`<span class='badge dirty'>Dirty</span>`;
+  tbody.innerHTML+=`
+  <tr>
+   <td><strong>${r.n}</strong></td>
+   <td>${esc(r.t)}</td>
+   <td>${r.feature?`<span class='feature-badge'>${esc(r.feature)}</span>`:"<span class='muted'>—</span>"}</td>
+   <td>${s} ${c}</td>
+   <td>${r.guest?esc(r.guest):"<span class='muted'>—</span>"}</td>
+   <td>${fmt(r.check_in)}</td>
+   <td class='right'>
+     ${r.status=="available"&&r.clean?`<button onclick='checkIn("${r.n}")'>Check In</button>`:""}
+     ${r.status=="occupied"?`<button onclick='checkOut("${r.n}")'>Check Out</button> <button onclick='openChange("${r.n}")'>Change Room</button>`:""}
+     ${r.status=="available"&&!r.clean?`<button onclick='markClean("${r.n}")'>Mark Clean</button>`:""}
+   </td></tr>`;
+ }
+ count.textContent=`Showing ${filtered.length} room${filtered.length!=1?"s":""}`;
+}
+
+function checkIn(num){const rooms=load(STORAGE_ROOMS,initialRooms),r=rooms.find(x=>x.n==num);if(!r.clean||r.status!="available")return alert("Room must be available & clean");
+ const name=prompt("Guest name:");if(!name)return;r.status="occupied";r.guest=name.trim();r.check_in=new Date().toISOString();save(STORAGE_ROOMS,rooms);
+ const logs=load(STORAGE_LOGS,[]);logs.push({room:r.n,guest:r.guest,check_in:r.check_in,check_out:null,note:"",ts:new Date().toISOString()});save(STORAGE_LOGS,logs);render();}
+
+function checkOut(num){const rooms=load(STORAGE_ROOMS,initialRooms),r=rooms.find(x=>x.n==num);if(r.status!="occupied")return alert("Not occupied");if(!confirm("Check out "+r.guest+"?"))return;
+ const now=new Date().toISOString();r.status="available";r.guest=null;r.clean=false;r.check_out=now;save(STORAGE_ROOMS,rooms);
+ const logs=load(STORAGE_LOGS,[]);for(let i=logs.length-1;i>=0;i--){if(logs[i].room==r.n&&logs[i].check_out==null){logs[i].check_out=now;break;}}save(STORAGE_LOGS,logs);render();}
+
+function markClean(num){const rooms=load(STORAGE_ROOMS,initialRooms),r=rooms.find(x=>x.n==num);r.clean=true;save(STORAGE_ROOMS,rooms);render();}
+
+/* --- Change Room --- */
+function openChange(oldNum){const rooms=load(STORAGE_ROOMS,initialRooms);
+ const old=rooms.find(r=>r.n==oldNum);if(old.status!="occupied")return alert("Room not occupied");
+ const available=rooms.filter(r=>r.status=="available"&&r.clean);
+ if(!available.length)return alert("No clean available rooms");
+ let html=`<div>Move <b>${esc(old.guest)}</b> from <b>${esc(old.n)}</b></div>
+ <div class='form-row'><label>New room:</label><select id='newRoom'><option value=''>-- select --</option>${available.map(r=>`<option>${r.n}</option>`).join("")}</select></div>
+ <div class='form-row'><label>Reason (optional):</label><input id='reason' style='flex:1' placeholder='e.g. upgrade, issue'></div>
+ <div><button id='ok'>Confirm</button> <button id='cancel'>Cancel</button></div>`;
+ showModal("Change Room",html);
+ document.getElementById("cancel").onclick=closeModal;
+ document.getElementById("ok").onclick=()=>{const newNum=document.getElementById("newRoom").value;
+ const reason=document.getElementById("reason").value.trim();if(!newNum)return alert("Select a room");performChange(oldNum,newNum,reason);closeModal();};
+}
+
+function performChange(oldNum,newNum,reason){
+ const rooms=load(STORAGE_ROOMS,initialRooms);
+ const old=rooms.find(r=>r.n==oldNum),newR=rooms.find(r=>r.n==newNum);
+ if(!old||!newR)return alert("Room not found");
+ if(newR.status!="available"||!newR.clean)return alert("New room not available & clean");
+ const guest=old.guest,checkin=old.check_in;
+ old.status="available";old.guest=null;old.clean=false;old.check_out=new Date().toISOString();
+ newR.status="occupied";newR.guest=guest;newR.check_in=checkin;newR.clean=true;
+ save(STORAGE_ROOMS,rooms);
+ const logs=load(STORAGE_LOGS,[]);logs.push({room:newR.n,guest,check_in:checkin,check_out:null,note:`Changed room from ${old.n}${reason?" — "+reason:""}`,ts:new Date().toISOString()});
+ save(STORAGE_LOGS,logs);alert(`Changed ${guest} from ${old.n} → ${newR.n}`);render();
+}
+
+/* --- Reporting --- */
+function getStartToday(){const d=new Date();d.setHours(0,0,0,0);return d;}
+function todaysLogs(){const logs=load(STORAGE_LOGS,[]),s=getStartToday();return logs.filter(l=>new Date(l.ts)>=s);}
+function showModal(title,html){
+ const r=document.getElementById("modalRoot");
+ r.innerHTML=`<div class='modal-backdrop' id='bg'><div class='modal'><div style='display:flex;justify-content:space-between;align-items:center'><h3>${esc(title)}</h3><button id='x'>Close</button></div>${html}</div></div>`;
+ r.style.display="block";document.getElementById("x").onclick=closeModal;document.getElementById("bg").onclick=e=>{if(e.target.id=="bg")closeModal()};
+}
+function closeModal(){const r=document.getElementById("modalRoot");r.style.display="none";r.innerHTML="";}
+function report(){
+ const logs=todaysLogs();if(!logs.length)return showModal("Today's Report","<div class='muted'>No records today.</div>");
+ let h=`<div><b>${logs.length}</b> records today</div><div style='max-height:50vh;overflow:auto'><table style='width:100%;margin-top:6px'><tr><th>Guest</th><th>Room</th><th>Check-In</th><th>Check-Out</th><th>Note</th></tr>`;
+ for(const l of logs){h+=`<tr><td>${esc(l.guest||"")}</td><td>${esc(l.room)}</td><td>${fmt(l.check_in)}</td><td>${fmt(l.check_out)}</td><td>${esc(l.note||"")}</td></tr>`;}
+ h+=`</table></div><div class='form-row right'><button onclick='downloadCSV()'>Download CSV</button><button onclick='clearReport()'>Clear Today's Report</button></div>`;
+ showModal("Today's Report",h);
+}
+function downloadCSV(){
+ const logs=todaysLogs();let csv="Guest,Room,Check-In,Check-Out,Note\n";
+ for(const l of logs){csv+=`"${l.guest}","${l.room}","${fmt(l.check_in)}","${fmt(l.check_out)}","${l.note||""}"\n`;}
+ const blob=new Blob([csv],{type:"text/csv"});const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download="OceanBreeze_TodayReport.csv";a.click();
+}
+function clearReport(){
+ if(!confirm("Clear today's report?"))return;
+ const all=load(STORAGE_LOGS,[]),s=getStartToday();
+ const keep=all.filter(l=>new Date(l.ts)<s);
+ save(STORAGE_LOGS,keep);alert("Today's report cleared.");closeModal();render();
+}
+document.getElementById("reportBtn").onclick=report;
+document.getElementById("resetAllBtn").onclick = () => {
+  if (!confirm("⚠️ Are you sure? This will permanently delete ALL check-in, check-out, and report data.")) return;
+  localStorage.removeItem("ocean_breeze_rooms_v5");
+  localStorage.removeItem("ocean_breeze_logs_v5");
+  alert("All data cleared. System reset to default state.");
+  location.reload();
+};
+
+search.oninput=filter.onchange=render;
+render();
+</script>
+</body>
+</html>
